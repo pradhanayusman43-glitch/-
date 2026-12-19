@@ -1,0 +1,550 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Happiest Birthday Sana 🦋</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Cormorant+Garamond:wght@500&display=swap" rel="stylesheet">
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #020204;
+    overflow: hidden;
+}
+
+canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+#flower {
+    position: fixed;
+    z-index: 1;
+    object-fit: contain;
+    opacity: 0;
+    pointer-events: none;
+    filter: drop-shadow(0 0 18px rgba(255,120,190,.2));
+}
+
+#words {
+    position: fixed;
+    z-index: 3;
+    bottom: 7%;
+    width: 100%;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+}
+
+#words h1 {
+    font-family: 'Great Vibes', cursive;
+    font-size: clamp(40px, 9vw, 76px);
+    font-weight: normal;
+    color: #ffe7f4;
+    text-shadow:
+        0 0 10px #ff82c5,
+        0 0 25px #ec4aab,
+        0 0 45px #a52678;
+}
+
+#words p {
+    color: #f6b5d7;
+    letter-spacing: 5px;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 13px;
+    margin-top: 5px;
+}
+
+</style>
+</head>
+
+<body>
+
+<img id="flower" src="bouquet.png">
+
+<div id="words">
+    <h1>Happiest Birthday</h1>
+    <h1>Sana</h1>
+    <p>WISHING YOU ENDLESS HAPPINESS</p>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const flower = document.getElementById("flower");
+const words = document.getElementById("words");
+
+let W, H, DPR;
+
+function resize() {
+    W = innerWidth;
+    H = innerHeight;
+    DPR = Math.min(devicePixelRatio || 1, 2);
+
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    flower.style.width = Math.min(W * .76, 560) + "px";
+    flower.style.height = Math.min(H * .70, 570) + "px";
+
+    flower.style.left = "50%";
+    flower.style.top = "2%";
+    flower.style.transform = "translateX(-50%)";
+}
+
+resize();
+addEventListener("resize", resize);
+
+// ----------------------------------
+// IMAGE PARTICLE EXTRACTION
+// ----------------------------------
+
+let bouquetTargets = [];
+let textTargets = [];
+let particles = [];
+
+const image = new Image();
+image.src = "bouquet.png";
+
+function getImageTargets() {
+
+    const off = document.createElement("canvas");
+    const octx = off.getContext("2d");
+
+    const size = 300;
+
+    off.width = size;
+    off.height = size;
+
+    octx.drawImage(image, 0, 0, size, size);
+
+    const data = octx.getImageData(
+        0, 0, size, size
+    ).data;
+
+    bouquetTargets = [];
+
+    for (let y = 0; y < size; y += 2) {
+        for (let x = 0; x < size; x += 2) {
+
+            const i = (y * size + x) * 4;
+
+            if (data[i + 3] > 100) {
+
+                const scale = Math.min(
+                    W * .76,
+                    H * .68,
+                    560
+                );
+
+                const drawWidth = scale;
+                const drawHeight = scale;
+
+                bouquetTargets.push({
+                    x: W / 2 - drawWidth / 2 +
+                       x / size * drawWidth,
+
+                    y: H * .02 +
+                       y / size * drawHeight,
+
+                    color: `rgba(${data[i]},${data[i+1]},${data[i+2]},1)`
+                });
+            }
+        }
+    }
+
+    createParticles();
+}
+
+// ----------------------------------
+// TEXT PARTICLE EXTRACTION
+// ----------------------------------
+
+function getTextTargets() {
+
+    const off = document.createElement("canvas");
+    const octx = off.getContext("2d");
+
+    off.width = W;
+    off.height = 190;
+
+    octx.fillStyle = "white";
+    octx.textAlign = "center";
+
+    octx.font = `italic ${Math.min(W*.105, 76)}px cursive`;
+    octx.fillText("Happiest Birthday", W/2, 72);
+
+    octx.font = `italic ${Math.min(W*.12, 88)}px cursive`;
+    octx.fillText("Sana", W/2, 160);
+
+    const data = octx.getImageData(
+        0, 0, W, 190
+    ).data;
+
+    textTargets = [];
+
+    for (let y = 0; y < 190; y += 3) {
+        for (let x = 0; x < W; x += 3) {
+
+            const i = (y * W + x) * 4;
+
+            if (data[i + 3] > 100) {
+                textTargets.push({
+                    x: x,
+                    y: H * .72 + y * .72
+                });
+            }
+        }
+    }
+}
+
+// ----------------------------------
+// PARTICLES
+// ----------------------------------
+
+function randomStart() {
+
+    const angle = Math.random() * Math.PI * 2;
+
+    const radius = Math.random() * 45;
+
+    return {
+        x: W/2 + Math.cos(angle)*radius,
+        y: H * .88 + Math.sin(angle)*radius
+    };
+}
+
+function createParticles() {
+
+    particles = [];
+
+    bouquetTargets.forEach((target) => {
+
+        const start = randomStart();
+
+        particles.push({
+            x: start.x,
+            y: start.y,
+            sx: start.x,
+            sy: start.y,
+            tx: target.x,
+            ty: target.y,
+            color: target.color,
+            size: Math.random() * 1.8 + .5
+        });
+
+    });
+}
+
+// Smooth movement
+
+function ease(t) {
+    return t * t * (3 - 2 * t);
+}
+
+// ----------------------------------
+// BUTTERFLY
+// ----------------------------------
+
+const trail = [];
+
+function drawButterfly(x, y, time) {
+
+    const flap = Math.abs(Math.sin(time * 12));
+
+    ctx.save();
+
+    ctx.translate(x, y);
+
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = "#168dff";
+
+    // Left wing
+
+    ctx.save();
+    ctx.scale(-1, 1);
+
+    ctx.fillStyle = "#138bff";
+    ctx.beginPath();
+    ctx.ellipse(
+        0, -10,
+        17, 23 + flap * 5,
+        -.4, 0, Math.PI*2
+    );
+    ctx.fill();
+
+    ctx.restore();
+
+    // Right wing
+
+    ctx.fillStyle = "#168dff";
+    ctx.beginPath();
+    ctx.ellipse(
+        0, -10,
+        17, 23 + flap * 5,
+        .4, 0, Math.PI*2
+    );
+    ctx.fill();
+
+    // Wing highlights
+
+    ctx.fillStyle = "#a6f5ff";
+
+    ctx.beginPath();
+    ctx.ellipse(-8, -14, 4, 9, -.4, 0, Math.PI*2);
+    ctx.ellipse(8, -14, 4, 9, .4, 0, Math.PI*2);
+    ctx.fill();
+
+    // Body
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#15264c";
+
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 2.5, 13, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // Antennae
+
+    ctx.strokeStyle = "#9eeaff";
+    ctx.lineWidth = 1;
+
+    ctx.beginPath();
+    ctx.moveTo(-1, -10);
+    ctx.quadraticCurveTo(-12, -23, -10, -27);
+
+    ctx.moveTo(1, -10);
+    ctx.quadraticCurveTo(12, -23, 10, -27);
+
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+// ----------------------------------
+// PARTICLE RENDER
+// ----------------------------------
+
+function drawParticles(time, start, end, progress) {
+
+    const t = ease(Math.max(0, Math.min(1, progress)));
+
+    particles.forEach(p => {
+
+        const x = p.sx + (p.tx - p.sx) * t;
+        const y = p.sy + (p.ty - p.sy) * t;
+
+        // Tiny floating motion
+        const movement = (1-t) * 4;
+
+        const px = x + Math.sin(time*2 + p.ty)*movement;
+        const py = y + Math.cos(time*2 + p.tx)*movement;
+
+        ctx.fillStyle = p.color;
+
+        ctx.beginPath();
+        ctx.arc(px, py, p.size, 0, Math.PI*2);
+        ctx.fill();
+
+    });
+}
+
+// ----------------------------------
+// TEXT PARTICLES
+// ----------------------------------
+
+function createTextParticles() {
+
+    textTargets = [];
+    getTextTargets();
+
+    textTargets.forEach(target => {
+
+        const startX = W/2;
+        const startY = H*.48;
+
+        particles.push({
+            x: startX,
+            y: startY,
+            sx: startX + (Math.random()-.5)*100,
+            sy: startY + (Math.random()-.5)*100,
+            tx: target.x,
+            ty: target.y,
+            color: "#ffe4f3",
+            size: 1.5
+        });
+
+    });
+}
+
+// ----------------------------------
+// MAIN TIMELINE
+// ----------------------------------
+
+let startTime = null;
+
+function animate(timestamp) {
+
+    if (!startTime) startTime = timestamp;
+
+    const time = (timestamp - startTime) / 1000;
+
+    ctx.fillStyle = "rgba(2,2,4,.22)";
+    ctx.fillRect(0, 0, W, H);
+
+    // PHASE 1: Particles rise from bottom
+
+    if (time < 7) {
+
+        drawParticles(
+            time,
+            0,
+            1,
+            (time - 1) / 5
+        );
+
+    }
+
+    // PHASE 2: Bouquet becomes visible
+
+    if (time > 5) {
+
+        const opacity = Math.min(
+            1, (time - 5) / 2
+        );
+
+        flower.style.opacity = opacity;
+
+    }
+
+    // PHASE 3: Butterfly flies around bouquet
+
+    if (time > 7 && time < 15) {
+
+        const t = time - 7;
+
+        const x = W/2 + Math.sin(t*1.15)*W*.37;
+
+        const y = H*.34 +
+                  Math.sin(t*2.1)*H*.16;
+
+        trail.push({x, y, life: 1});
+
+        if(trail.length > 35) trail.shift();
+
+        trail.forEach((p, i) => {
+
+            p.life -= .025;
+
+            ctx.fillStyle =
+                `rgba(120,200,255,${p.life*.6})`;
+
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 2, 0, Math.PI*2);
+            ctx.fill();
+
+        });
+
+        drawButterfly(x, y, time);
+    }
+
+    // PHASE 4: Text particles assemble
+
+    if (time > 11) {
+
+        if (!window.textStarted) {
+
+            window.textStarted = true;
+
+            const oldParticles = particles;
+
+            particles = [];
+
+            createTextParticles();
+
+            // Add a few particles from the old scene
+            // into the new text formation.
+        }
+
+        const progress = Math.min(
+            1, (time - 11) / 3
+        );
+
+        drawParticles(
+            time,
+            0,
+            1,
+            progress
+        );
+
+        words.style.opacity =
+            Math.max(0, (time - 13) / 2);
+
+        // Butterfly flies through the text
+
+        const t = time - 11;
+
+        const bx = W/2 +
+                   Math.sin(t*1.7)*W*.36;
+
+        const by = H*.78 +
+                   Math.sin(t*2.2)*H*.09;
+
+        drawButterfly(bx, by, time);
+    }
+
+    // Floating background stars
+
+    if (Math.random() > .94) {
+
+        const x = Math.random()*W;
+        const y = Math.random()*H;
+
+        ctx.fillStyle = "rgba(255,190,225,.7)";
+
+        ctx.fillRect(x, y, 2, 2);
+    }
+
+    requestAnimationFrame(animate);
+}
+
+// Wait for image
+
+image.onload = () => {
+
+    getImageTargets();
+
+    getTextTargets();
+
+    requestAnimationFrame(animate);
+
+};
+
+image.onerror = () => {
+    document.body.innerHTML =
+    "<h2 style='color:white;text-align:center;margin-top:40vh'>Please add bouquet.png to your GitHub repository.</h2>";
+};
+
+</script>
+
+</body>
+</html>
